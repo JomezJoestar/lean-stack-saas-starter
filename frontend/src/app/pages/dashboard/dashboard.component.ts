@@ -10,7 +10,7 @@ import { AuthService } from '../../auth.service';
   imports: [CommonModule],
   template: `
     <div style="max-width: 800px; margin: 40px auto; font-family: sans-serif; padding: 24px;">
-      <div style="display: flex; justify-space-between; align-items: center; margin-bottom: 24px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
         <h1>User Dashboard</h1>
         <button (click)="logout()" style="padding: 8px 16px; background: #ef4444; color: white; border: none; border-radius: 4px; cursor: pointer;">Logout</button>
       </div>
@@ -24,6 +24,17 @@ import { AuthService } from '../../auth.service';
             {{ user.is_premium ? 'PRO SUBSCRIBER ⚡' : 'FREE USER' }}
           </span>
         </p>
+
+        <!-- Upgrade Button (Visible only for Free Users) -->
+        <div *ngIf="!user.is_premium" style="margin-top: 16px;">
+          <button 
+            (click)="startCheckout()" 
+            [disabled]="isRedirecting"
+            style="padding: 10px 20px; background: #2563eb; color: white; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">
+            {{ isRedirecting ? 'Redirecting to Stripe...' : 'Upgrade to Pro ⚡' }}
+          </button>
+          <p *ngIf="checkoutError" style="color: #dc2626; margin-top: 8px; font-size: 14px;">{{ checkoutError }}</p>
+        </div>
       </div>
 
       <ng-template #loading><p>Loading user details...</p></ng-template>
@@ -51,6 +62,28 @@ export class DashboardComponent {
 
   proResponse = '';
   proError = '';
+  checkoutError = '';
+  isRedirecting = false;
+
+  startCheckout() {
+    this.checkoutError = '';
+    this.isRedirecting = true;
+
+    this.http.post<{ url: string }>('http://localhost:8000/billing/checkout', {}).subscribe({
+      next: (res) => {
+        if (res.url) {
+          window.location.href = res.url;
+        } else {
+          this.isRedirecting = false;
+          this.checkoutError = 'No checkout URL returned from server.';
+        }
+      },
+      error: (err) => {
+        this.isRedirecting = false;
+        this.checkoutError = err.error?.detail || 'Failed to initiate Stripe checkout.';
+      }
+    });
+  }
 
   testProFeature() {
     this.proResponse = '';
